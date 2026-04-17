@@ -1,0 +1,853 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>자동 업무일지</title>
+<style>
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+:root {
+  --bg: #1a1a2e;
+  --bg2: #16213e;
+  --bg3: #0f3460;
+  --card: #1e2a45;
+  --card2: #243352;
+  --border: #2e3f63;
+  --accent: #4f8ef7;
+  --success: #22c55e;
+  --warning: #f59e0b;
+  --danger: #ef4444;
+  --text: #e2e8f0;
+  --text2: #94a3b8;
+  --text3: #64748b;
+  --radius: 10px;
+  --shadow: 0 4px 24px rgba(0,0,0,.4);
+}
+
+html, body { height: 100%; font-family: 'Segoe UI', 'Malgun Gothic', sans-serif; background: var(--bg); color: var(--text); }
+
+.app { display: flex; flex-direction: column; height: 100vh; }
+
+/* ─ TOPBAR ─────────────────────────────────────────── */
+.topbar {
+  display: flex; align-items: center; justify-content: space-between;
+  background: var(--bg2); border-bottom: 1px solid var(--border);
+  padding: 0 20px; height: 54px; flex-shrink: 0;
+}
+.topbar h1 { font-size: 16px; font-weight: 700; color: var(--accent); letter-spacing: 1px; }
+.topbar-right { display: flex; align-items: center; gap: 10px; }
+.user-badge {
+  background: var(--card); border: 1px solid var(--border); border-radius: 20px;
+  padding: 4px 14px; font-size: 13px; color: var(--text2);
+}
+.btn-icon {
+  background: transparent; border: 1px solid var(--border); border-radius: 8px;
+  color: var(--text2); cursor: pointer; padding: 6px 10px; font-size: 15px; transition: all .2s;
+}
+.btn-icon:hover { border-color: var(--accent); color: var(--accent); }
+
+.main-layout { display: flex; flex: 1; overflow: hidden; }
+
+/* ─ SIDEBAR ─────────────────────────────────────────── */
+.sidebar {
+  width: 175px; background: var(--bg2); border-right: 1px solid var(--border);
+  display: flex; flex-direction: column; padding: 16px 10px; gap: 5px; flex-shrink: 0;
+}
+.nav-btn {
+  display: flex; align-items: center; gap: 9px;
+  background: transparent; border: none; border-radius: 8px;
+  color: var(--text2); cursor: pointer; padding: 10px 13px; font-size: 13px;
+  font-weight: 500; text-align: left; transition: all .2s; width: 100%;
+}
+.nav-btn:hover { background: var(--card); color: var(--text); }
+.nav-btn.active { background: var(--accent); color: #fff; }
+.sidebar-divider { height: 1px; background: var(--border); margin: 5px 4px; }
+
+/* ─ CONTENT ─────────────────────────────────────────── */
+.content { flex: 1; overflow-y: auto; padding: 22px 26px; }
+.tab-panel { display: none; }
+.tab-panel.active { display: block; }
+
+/* ─ COMMON ──────────────────────────────────────────── */
+.card {
+  background: var(--card); border: 1px solid var(--border);
+  border-radius: var(--radius); padding: 20px; margin-bottom: 14px;
+}
+.sec-title {
+  font-size: 15px; font-weight: 700; color: var(--text); margin-bottom: 16px;
+  display: flex; align-items: center; gap: 8px;
+}
+.btn {
+  display: inline-flex; align-items: center; gap: 6px;
+  border: none; border-radius: 8px; cursor: pointer;
+  font-size: 13px; font-weight: 600; padding: 8px 16px; transition: all .2s;
+}
+.btn-primary { background: var(--accent); color: #fff; }
+.btn-primary:hover { background: #3b7de8; }
+.btn-success { background: var(--success); color: #fff; }
+.btn-success:hover { background: #16a34a; }
+.btn-ghost { background: var(--card2); color: var(--text2); border: 1px solid var(--border); }
+.btn-ghost:hover { border-color: var(--accent); color: var(--accent); }
+.btn-sm { padding: 5px 10px; font-size: 12px; }
+
+input[type="text"], input[type="date"], textarea, select {
+  background: var(--bg); border: 1px solid var(--border); border-radius: 8px;
+  color: var(--text); font-size: 13px; padding: 8px 12px; width: 100%;
+  outline: none; transition: border .2s; font-family: inherit;
+}
+input:focus, textarea:focus, select:focus { border-color: var(--accent); }
+textarea { resize: vertical; }
+select { cursor: pointer; }
+
+/* ─ TASKS TAB ───────────────────────────────────────── */
+.date-header {
+  display: flex; align-items: center; justify-content: space-between; margin-bottom: 20px;
+}
+.date-label { font-size: 20px; font-weight: 700; }
+.date-sub { font-size: 12px; color: var(--text3); margin-top: 3px; }
+
+.task-card {
+  background: var(--card); border: 1px solid var(--border);
+  border-radius: var(--radius); margin-bottom: 12px; overflow: hidden;
+}
+.task-header {
+  display: flex; align-items: center; gap: 9px;
+  padding: 11px 14px; background: var(--card2); border-bottom: 1px solid var(--border);
+}
+.task-num {
+  width: 24px; height: 24px; border-radius: 50%; background: var(--accent);
+  color: #fff; font-size: 11px; font-weight: 700;
+  display: flex; align-items: center; justify-content: center; flex-shrink: 0;
+}
+.task-name-inp {
+  flex: 1; background: transparent; border: none; border-bottom: 1px solid transparent;
+  color: var(--text); font-size: 14px; font-weight: 600; padding: 2px 4px;
+}
+.task-name-inp:focus { border-bottom-color: var(--accent); outline: none; }
+.task-body { padding: 10px 14px; }
+.subtask-list { display: flex; flex-direction: column; gap: 7px; margin-bottom: 8px; }
+
+.subtask-row {
+  display: flex; align-items: center; gap: 7px;
+  background: var(--bg2); border-radius: 8px; padding: 7px 10px;
+  border: 1px solid var(--border);
+}
+.st-select {
+  width: 88px; flex-shrink: 0; padding: 5px 6px; font-size: 11px;
+  border-radius: 6px; background: var(--bg); border: 1px solid var(--border); color: var(--text);
+}
+.st-select.pending { border-color: #93c5fd; color: #93c5fd; }
+.st-select.in_progress { border-color: #4ade80; color: #4ade80; }
+.st-select.completed { border-color: var(--text3); color: var(--text3); }
+
+.sub-inp {
+  flex: 1; background: transparent; border: none; border-bottom: 1px solid transparent;
+  color: var(--text); font-size: 13px; padding: 2px 4px;
+}
+.sub-inp:focus { border-bottom-color: var(--accent); outline: none; }
+
+.btn-del {
+  background: transparent; border: none; color: var(--text3);
+  cursor: pointer; font-size: 15px; padding: 2px 5px; border-radius: 4px; line-height: 1;
+}
+.btn-del:hover { background: rgba(239,68,68,.15); color: var(--danger); }
+
+.empty-msg { text-align: center; color: var(--text3); padding: 40px 0; font-size: 14px; }
+
+/* ─ REPORT TAB ──────────────────────────────────────── */
+.report-actions {
+  display: flex; gap: 10px; margin-bottom: 14px; align-items: center; flex-wrap: wrap;
+}
+.report-wrapper {
+  background: var(--bg2); border: 1px solid var(--border);
+  border-radius: var(--radius); padding: 22px;
+}
+/* 실제 문서처럼 보이는 흰 영역 */
+.report-doc {
+  background: #fff; color: #111; border-radius: 6px;
+  padding: 30px 26px; max-width: 800px; margin: 0 auto;
+  box-shadow: 0 2px 20px rgba(0,0,0,.55);
+}
+.report-title {
+  text-align: center; font-size: 21px; font-weight: 800;
+  letter-spacing: 9px; margin-bottom: 10px;
+}
+.report-date-txt { text-align: center; font-size: 12px; color: #555; margin-bottom: 4px; }
+.report-user-bar {
+  display: flex; justify-content: center; gap: 28px;
+  font-size: 12px; color: #444;
+  border-top: 2px solid #222; border-bottom: 1px solid #aaa; padding: 7px 0; margin-bottom: 16px;
+}
+.report-user-bar span b { color: #111; }
+
+.report-tbl { width: 100%; border-collapse: collapse; font-size: 13px; }
+.report-tbl th {
+  background: #1a1a2e; color: #fff; font-weight: 700;
+  padding: 8px 9px; border: 1px solid #444; text-align: center;
+}
+.report-tbl td {
+  border: 1px solid #ccc; padding: 7px 9px; vertical-align: middle; color: #1a1a1a;
+}
+.report-tbl td.ctr { text-align: center; }
+.report-tbl tbody tr:nth-child(even) td { background: #f8f9ff; }
+.report-tbl tbody tr:nth-child(odd) td { background: #fff; }
+
+.remark-inp {
+  background: transparent; border: none; border-bottom: 1px dashed #ccc;
+  width: 100%; font-size: 12px; color: #222; padding: 2px 2px;
+  outline: none; font-family: 'Malgun Gothic', 'Segoe UI', sans-serif;
+}
+.remark-inp:focus { border-bottom-color: #4f8ef7; }
+
+.s-badge { border-radius: 4px; padding: 2px 7px; font-size: 11px; font-weight: 700; }
+.s-badge.pending { background: #dbeafe; color: #1e40af; }
+.s-badge.in_progress { background: #dcfce7; color: #166534; }
+.s-badge.completed { background: #f1f5f9; color: #475569; }
+.report-empty { text-align: center; padding: 22px; color: #999; font-size: 13px; }
+
+/* ─ WEEKLY ──────────────────────────────────────────── */
+.weekly-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+@media(max-width:620px) { .weekly-grid { grid-template-columns: 1fr; } }
+
+/* ─ SEND ────────────────────────────────────────────── */
+.info-row { display: flex; gap: 8px; margin-bottom: 7px; font-size: 13px; }
+.info-lbl { color: var(--text3); min-width: 80px; flex-shrink: 0; }
+.log-box {
+  background: var(--bg); border: 1px solid var(--border); border-radius: 8px;
+  padding: 12px; font-size: 12px; color: var(--text2); font-family: monospace;
+  min-height: 80px; max-height: 220px; overflow-y: auto; white-space: pre-wrap;
+}
+.log-ok { color: #4ade80; }
+.log-err { color: #f87171; }
+.log-info { color: #93c5fd; }
+
+/* ─ MODAL ───────────────────────────────────────────── */
+.modal-bg {
+  position: fixed; inset: 0; background: rgba(0,0,0,.7); z-index: 200;
+  display: flex; align-items: center; justify-content: center; padding: 20px;
+}
+.modal {
+  background: var(--card); border: 1px solid var(--border); border-radius: var(--radius);
+  padding: 26px; width: 100%; max-width: 480px; max-height: 90vh; overflow-y: auto;
+}
+.modal-title { font-size: 16px; font-weight: 700; margin-bottom: 18px; }
+.form-grp { margin-bottom: 13px; }
+.form-lbl { display: block; font-size: 11px; color: var(--text2); margin-bottom: 5px; font-weight: 600; text-transform: uppercase; letter-spacing: .5px; }
+.modal-actions { display: flex; gap: 8px; justify-content: flex-end; margin-top: 20px; }
+
+/* ─ LOGIN ───────────────────────────────────────────── */
+.login-page {
+  display: flex; align-items: center; justify-content: center; height: 100vh;
+}
+.login-card {
+  background: var(--card); border: 1px solid var(--border); border-radius: 14px;
+  padding: 38px; width: 330px; box-shadow: var(--shadow);
+}
+.login-logo { font-size: 30px; text-align: center; margin-bottom: 5px; }
+.login-title { text-align: center; font-size: 19px; font-weight: 800; color: var(--accent); margin-bottom: 3px; }
+.login-sub { text-align: center; font-size: 12px; color: var(--text3); margin-bottom: 26px; }
+.login-err { color: var(--danger); font-size: 12px; text-align: center; margin-top: 8px; min-height: 18px; }
+
+/* ─ SCROLLBAR ───────────────────────────────────────── */
+::-webkit-scrollbar { width: 6px; }
+::-webkit-scrollbar-track { background: var(--bg); }
+::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
+::-webkit-scrollbar-thumb:hover { background: var(--accent); }
+
+/* ─ PRINT ───────────────────────────────────────────── */
+@media print {
+  body * { visibility: hidden; }
+  .report-doc, .report-doc * { visibility: visible; }
+  .report-doc { position: absolute; left: 0; top: 0; width: 100%; box-shadow: none; padding: 20px; }
+  .remark-inp { border-bottom: none !important; }
+}
+</style>
+</head>
+<body>
+
+<!-- ===== LOGIN ============================================ -->
+<div id="login-page" class="login-page" style="display:none">
+  <div class="login-card">
+    <div class="login-logo">📋</div>
+    <div class="login-title">자동 업무일지</div>
+    <div class="login-sub">Auto Daily Report</div>
+    <div class="form-grp"><label class="form-lbl">소속 팀</label><input type="text" id="inp-team" placeholder="예: 개발팀"></div>
+    <div class="form-grp"><label class="form-lbl">이름</label><input type="text" id="inp-name" placeholder="홍길동"></div>
+    <div class="form-grp"><label class="form-lbl">직급</label><input type="text" id="inp-rank" placeholder="예: 대리"></div>
+    <button class="btn btn-primary" style="width:100%;justify-content:center;margin-top:6px" onclick="doLogin()">로그인</button>
+    <div class="login-err" id="login-err"></div>
+  </div>
+</div>
+
+<!-- ===== MAIN APP ========================================= -->
+<div id="main-app" class="app" style="display:none">
+
+  <!-- TOPBAR -->
+  <div class="topbar">
+    <h1>📋 자동 업무일지</h1>
+    <div class="topbar-right">
+      <div class="user-badge" id="user-badge">-</div>
+      <button class="btn-icon" onclick="openSettings()" title="설정">⚙</button>
+      <button class="btn-icon" onclick="doLogout()" title="로그아웃">⏻</button>
+    </div>
+  </div>
+
+  <div class="main-layout">
+
+    <!-- SIDEBAR -->
+    <div class="sidebar">
+      <button class="nav-btn active" id="nav-tasks" onclick="showTab('tasks')">✏️ 업무 등록</button>
+      <button class="nav-btn" id="nav-report" onclick="showTab('report')">📄 업무일지</button>
+      <div class="sidebar-divider"></div>
+      <button class="nav-btn" id="nav-weekly" onclick="showTab('weekly')">📅 주간 보고</button>
+      <div class="sidebar-divider"></div>
+      <button class="nav-btn" id="nav-send" onclick="showTab('send')">📨 보고서 발송</button>
+    </div>
+
+    <!-- CONTENT -->
+    <div class="content">
+
+      <!-- ── 업무 등록 탭 ─────────────────────────────── -->
+      <div class="tab-panel active" id="tab-tasks">
+        <div class="date-header">
+          <div>
+            <div class="date-label" id="today-label">-</div>
+            <div class="date-sub">오늘의 업무를 등록하세요</div>
+          </div>
+          <button class="btn btn-primary" onclick="addTask()">+ 업무 추가</button>
+        </div>
+        <div id="task-list"><div class="empty-msg">등록된 업무가 없습니다.<br>+ 업무 추가 버튼을 눌러 시작하세요.</div></div>
+      </div>
+
+      <!-- ── 업무일지 탭 ──────────────────────────────── -->
+      <div class="tab-panel" id="tab-report">
+        <div class="report-actions">
+          <span class="sec-title" style="margin:0">일일 업무일지</span>
+          <input type="date" id="report-date" style="width:150px" onchange="loadReport()">
+          <button class="btn btn-ghost btn-sm" onclick="loadReport()">🔄 새로고침</button>
+          <button class="btn btn-ghost btn-sm" onclick="window.print()">🖨 인쇄/PDF</button>
+        </div>
+        <div class="report-wrapper">
+          <div class="report-doc" id="report-doc">
+            <div class="report-title">일 일 업 무 일 지</div>
+            <div class="report-date-txt" id="rpt-date-txt"></div>
+            <div class="report-user-bar" id="rpt-user-bar"></div>
+            <table class="report-tbl">
+              <thead>
+                <tr>
+                  <th style="width:5%">번호</th>
+                  <th style="width:24%">업무명</th>
+                  <th style="width:36%">세부 업무 내용</th>
+                  <th style="width:12%">진행상태</th>
+                  <th style="width:23%">비고</th>
+                </tr>
+              </thead>
+              <tbody id="rpt-body">
+                <tr><td colspan="5" class="report-empty">업무를 등록하면 자동으로 표시됩니다.</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- ── 주간 보고 탭 ─────────────────────────────── -->
+      <div class="tab-panel" id="tab-weekly">
+        <div class="sec-title">주간 업무 보고</div>
+        <div class="card" id="weekly-info" style="font-size:13px;color:var(--text2);background:var(--bg2)">불러오는 중...</div>
+        <div class="weekly-grid" id="weekly-grid"></div>
+        <div class="card" style="margin-top:0">
+          <label class="form-lbl">비고</label>
+          <textarea id="weekly-note" rows="3" placeholder="주간 특이사항"></textarea>
+        </div>
+        <div style="display:flex;gap:10px;margin-top:12px">
+          <button class="btn btn-primary" onclick="saveWeekly()">저장</button>
+          <button class="btn btn-ghost" onclick="finalizeWeekly()">주간보고 확정</button>
+        </div>
+      </div>
+
+      <!-- ── 보고서 발송 탭 ───────────────────────────── -->
+      <div class="tab-panel" id="tab-send">
+        <div class="sec-title">보고서 발송</div>
+
+        <div class="card" style="border-left:3px solid var(--accent);margin-bottom:14px">
+          <div class="form-lbl" style="margin-bottom:10px">발송 설정</div>
+          <div class="info-row"><span class="info-lbl">수신자</span><span id="si-to">-</span></div>
+          <div class="info-row"><span class="info-lbl">자동발송</span><span id="si-schedule">-</span></div>
+          <div class="info-row"><span class="info-lbl">저장경로</span><span id="si-path" style="word-break:break-all">-</span></div>
+        </div>
+
+        <div class="card" style="margin-bottom:14px">
+          <div class="form-lbl" style="margin-bottom:10px">일일 업무일지</div>
+          <p style="font-size:12px;color:var(--text3);margin-bottom:12px">
+            '업무일지' 탭에서 비고를 수정한 후 발송하세요. PDF가 생성되어 이메일로 전송되고 지정 경로에 저장됩니다.
+          </p>
+          <div style="display:flex;gap:10px;flex-wrap:wrap">
+            <button class="btn btn-success" onclick="sendDaily()">📨 일일 보고서 발송</button>
+            <button class="btn btn-ghost" onclick="downloadPdf()">⬇ PDF만 다운로드</button>
+          </div>
+        </div>
+
+        <div class="card" style="margin-bottom:14px">
+          <div class="form-lbl" style="margin-bottom:10px">주간 보고서</div>
+          <button class="btn btn-primary" onclick="sendWeekly()">📨 주간 보고서 발송</button>
+        </div>
+
+        <div class="card">
+          <div class="form-lbl" style="margin-bottom:8px">발송 로그</div>
+          <div class="log-box" id="send-log">대기 중...</div>
+        </div>
+      </div>
+
+    </div><!-- /content -->
+  </div><!-- /main-layout -->
+</div><!-- /main-app -->
+
+<!-- ===== SETTINGS MODAL ================================== -->
+<div class="modal-bg" id="settings-modal" style="display:none" onclick="if(event.target===this)closeSettings()">
+  <div class="modal">
+    <div class="modal-title">⚙ 설정</div>
+    <div class="form-grp"><label class="form-lbl">발신 이메일 (Gmail)</label><input type="text" id="cfg-from" placeholder="your@gmail.com"></div>
+    <div class="form-grp"><label class="form-lbl">Gmail 앱 비밀번호 (16자리)</label><input type="text" id="cfg-pass" placeholder="앱 비밀번호"></div>
+    <div class="form-grp"><label class="form-lbl">수신 이메일 (쉼표로 구분)</label><input type="text" id="cfg-to" placeholder="boss@company.com"></div>
+    <div class="form-grp"><label class="form-lbl">이메일 제목</label><input type="text" id="cfg-subject" placeholder="[업무일지] {name} {date}"></div>
+    <div class="form-grp"><label class="form-lbl">이메일 본문</label><textarea id="cfg-body" rows="3" placeholder="업무 보고서를 첨부합니다."></textarea></div>
+    <div class="form-grp"><label class="form-lbl">자동 발송 시간 (HH:MM)</label><input type="text" id="cfg-time" placeholder="18:00  (비워두면 수동만)"></div>
+    <div class="form-grp"><label class="form-lbl">PDF 저장 경로</label><input type="text" id="cfg-save" placeholder="/home/user/reports  또는  C:/업무일지"></div>
+    <div class="modal-actions">
+      <button class="btn btn-ghost" onclick="closeSettings()">취소</button>
+      <button class="btn btn-primary" onclick="saveSettings()">저장</button>
+    </div>
+  </div>
+</div>
+
+<script>
+/* ═══════════════════════════════════════════════════════════
+   STATE
+═══════════════════════════════════════════════════════════ */
+let G = {
+  user: null,
+  tasks: [],       // 오늘의 tasks (로컬 캐시)
+  settings: {},
+};
+
+const TODAY = (() => {
+  const d = new Date();
+  return `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
+})();
+
+function pad(n){ return String(n).padStart(2,'0'); }
+
+/* ═══════════════════════════════════════════════════════════
+   BOOT
+═══════════════════════════════════════════════════════════ */
+addEventListener('DOMContentLoaded', async () => {
+  // 날짜 표기
+  const d = new Date();
+  const days = ['일','월','화','수','목','금','토'];
+  document.getElementById('today-label').textContent =
+    `${d.getFullYear()}년 ${d.getMonth()+1}월 ${d.getDate()}일 (${days[d.getDay()]})`;
+  document.getElementById('report-date').value = TODAY;
+
+  const res = await api('/api/check-login');
+  if (res.loggedIn) {
+    G.user = res.user;
+    bootApp();
+  } else {
+    document.getElementById('login-page').style.display = 'flex';
+  }
+});
+
+async function bootApp() {
+  document.getElementById('login-page').style.display = 'none';
+  document.getElementById('main-app').style.display = 'flex';
+  const u = G.user || {};
+  document.getElementById('user-badge').textContent =
+    `${u.team||''}팀 ${u.name||''} ${u.rank||''}`;
+  await Promise.all([ loadTasks(), loadSettingsQ() ]);
+  renderSendInfo();
+}
+
+/* ═══════════════════════════════════════════════════════════
+   API
+═══════════════════════════════════════════════════════════ */
+async function api(url, opt = {}) {
+  try {
+    const r = await fetch(url, { headers:{'Content-Type':'application/json'}, ...opt });
+    return r.json();
+  } catch(e) { return { success:false, message:String(e) }; }
+}
+
+/* ═══════════════════════════════════════════════════════════
+   AUTH
+═══════════════════════════════════════════════════════════ */
+async function doLogin() {
+  const team = v('inp-team'), name = v('inp-name'), rank = v('inp-rank');
+  if (!name) { set('login-err','이름을 입력하세요.'); return; }
+  const res = await api('/api/login',{ method:'POST', body:JSON.stringify({team,name,rank}) });
+  if (res.success) { G.user = res.user||{team,name,rank}; bootApp(); }
+  else set('login-err', res.message||'로그인 실패');
+}
+async function doLogout() {
+  await api('/api/logout',{method:'POST'});
+  G.user = null; G.tasks = [];
+  document.getElementById('main-app').style.display='none';
+  document.getElementById('login-page').style.display='flex';
+  set('login-err','');
+}
+
+/* ═══════════════════════════════════════════════════════════
+   TAB NAV
+═══════════════════════════════════════════════════════════ */
+function showTab(tab) {
+  document.querySelectorAll('.tab-panel').forEach(p=>p.classList.remove('active'));
+  document.querySelectorAll('.nav-btn').forEach(b=>b.classList.remove('active'));
+  document.getElementById('tab-'+tab).classList.add('active');
+  document.getElementById('nav-'+tab).classList.add('active');
+  if(tab==='report') loadReport();
+  if(tab==='weekly') loadWeekly();
+  if(tab==='send') renderSendInfo();
+}
+
+/* ═══════════════════════════════════════════════════════════
+   TASKS
+═══════════════════════════════════════════════════════════ */
+async function loadTasks() {
+  const data = await api(`/api/tasks?date=${TODAY}`);
+  G.tasks = Array.isArray(data) ? data.sort((a,b)=>(a.order||0)-(b.order||0)) : [];
+  renderTasks();
+}
+
+async function flushTasks() {
+  // 전체 tasks에서 오늘 것만 교체
+  const all = await api('/api/tasks');
+  const others = Array.isArray(all) ? all.filter(t=>t.date!==TODAY) : [];
+  await api('/api/tasks',{method:'POST', body:JSON.stringify([...others,...G.tasks])});
+}
+
+function renderTasks() {
+  const el = document.getElementById('task-list');
+  if (!G.tasks.length) {
+    el.innerHTML = '<div class="empty-msg">등록된 업무가 없습니다.<br>+ 업무 추가 버튼을 눌러 시작하세요.</div>';
+    return;
+  }
+  el.innerHTML = G.tasks.map((t,i) => taskCard(t,i)).join('');
+  // Attach blur → save
+  el.querySelectorAll('.task-name-inp').forEach(inp=>{
+    inp.addEventListener('blur',()=>{ updateTaskName(inp.dataset.tid, inp.value); flushTasks(); });
+    inp.addEventListener('keydown',e=>{ if(e.key==='Enter') inp.blur(); });
+  });
+  el.querySelectorAll('.sub-inp').forEach(inp=>{
+    inp.addEventListener('blur',()=>{ updateSubContent(inp.dataset.tid, inp.dataset.sid, inp.value); flushTasks(); });
+    inp.addEventListener('keydown',e=>{ if(e.key==='Enter') inp.blur(); });
+  });
+}
+
+function taskCard(task, idx) {
+  const subs = (task.subTasks||[]).sort((a,b)=>(a.order||0)-(b.order||0));
+  return `<div class="task-card">
+    <div class="task-header">
+      <div class="task-num">${idx+1}</div>
+      <input class="task-name-inp" data-tid="${task.id}" placeholder="업무명 입력" value="${esc(task.name||'')}">
+      <button class="btn btn-ghost btn-sm" onclick="addSub('${task.id}')">+ 세부업무</button>
+      <button class="btn-del" onclick="removeTask('${task.id}')" title="삭제">🗑</button>
+    </div>
+    <div class="task-body">
+      <div class="subtask-list" id="sl-${task.id}">
+        ${subs.map(s=>subRow(task.id,s)).join('')}
+        ${!subs.length ? '<div style="font-size:12px;color:var(--text3);padding:4px 2px">세부 업무를 추가하세요.</div>' : ''}
+      </div>
+    </div>
+  </div>`;
+}
+
+function subRow(tid, s) {
+  const cls = s.status||'pending';
+  return `<div class="subtask-row" data-sid="${s.id}">
+    <select class="st-select ${cls}" data-tid="${tid}" data-sid="${s.id}"
+      onchange="updateSubStatus('${tid}','${s.id}',this.value);this.className='st-select '+this.value;flushTasks()">
+      <option value="pending"    ${s.status==='pending'?'selected':''}>⏳ 대기중</option>
+      <option value="in_progress"${s.status==='in_progress'?'selected':''}>🔄 진행중</option>
+      <option value="completed"  ${s.status==='completed'?'selected':''}>✅ 완료</option>
+    </select>
+    <input class="sub-inp" data-tid="${tid}" data-sid="${s.id}" placeholder="세부 업무 내용" value="${esc(s.content||'')}">
+    <button class="btn-del" onclick="removeSub('${tid}','${s.id}')">✕</button>
+  </div>`;
+}
+
+function addTask() {
+  const t = { id:Date.now()+Math.random()|0, name:'', date:TODAY, order:G.tasks.length, subTasks:[] };
+  G.tasks.push(t);
+  renderTasks();
+  flushTasks();
+  setTimeout(()=>{ const ins=document.querySelectorAll('.task-name-inp'); ins[ins.length-1]?.focus(); },50);
+}
+
+function addSub(tid) {
+  const task = G.tasks.find(t=>t.id==tid); if(!task) return;
+  const s = { id:Date.now()+Math.random()|0, content:'', status:'pending', remark:'', order:(task.subTasks||[]).length };
+  task.subTasks = task.subTasks||[];
+  task.subTasks.push(s);
+  renderTasks();
+  flushTasks();
+  setTimeout(()=>{ const el=document.querySelectorAll(`#sl-${tid} .sub-inp`); el[el.length-1]?.focus(); },50);
+}
+
+function removeTask(tid) {
+  G.tasks = G.tasks.filter(t=>t.id!=tid);
+  G.tasks.forEach((t,i)=>t.order=i);
+  renderTasks(); flushTasks();
+}
+
+function removeSub(tid, sid) {
+  const task = G.tasks.find(t=>t.id==tid); if(!task) return;
+  task.subTasks = (task.subTasks||[]).filter(s=>s.id!=sid);
+  renderTasks(); flushTasks();
+}
+
+function updateTaskName(tid, val) {
+  const t = G.tasks.find(t=>t.id==tid); if(t) t.name=val;
+}
+function updateSubContent(tid, sid, val) {
+  const t = G.tasks.find(t=>t.id==tid); if(!t) return;
+  const s = (t.subTasks||[]).find(s=>s.id==sid); if(s) s.content=val;
+}
+function updateSubStatus(tid, sid, val) {
+  const t = G.tasks.find(t=>t.id==tid); if(!t) return;
+  const s = (t.subTasks||[]).find(s=>s.id==sid); if(s) s.status=val;
+}
+
+/* ═══════════════════════════════════════════════════════════
+   REPORT PREVIEW
+═══════════════════════════════════════════════════════════ */
+async function loadReport() {
+  const dateVal = document.getElementById('report-date').value || TODAY;
+  const tasks = await api(`/api/tasks?date=${dateVal}`);
+  const list = Array.isArray(tasks) ? tasks.sort((a,b)=>(a.order||0)-(b.order||0)) : [];
+
+  // 날짜 표기
+  try {
+    const d = new Date(dateVal+'T00:00:00');
+    const days=['일','월','화','수','목','금','토'];
+    document.getElementById('rpt-date-txt').textContent =
+      `작성일: ${d.getFullYear()}년 ${d.getMonth()+1}월 ${d.getDate()}일 (${days[d.getDay()]})`;
+  } catch(e){}
+
+  const u = G.user||{};
+  document.getElementById('rpt-user-bar').innerHTML =
+    `<span><b>소속: </b>${esc(u.team||'')}팀</span>
+     <span><b>성명: </b>${esc(u.name||'')}</span>
+     <span><b>직급: </b>${esc(u.rank||'')}</span>`;
+
+  const tbody = document.getElementById('rpt-body');
+  if (!list.length) {
+    tbody.innerHTML = '<tr><td colspan="5" class="report-empty">이 날짜에 등록된 업무가 없습니다.</td></tr>';
+    return;
+  }
+
+  let html = '';
+  list.forEach((task,ti)=>{
+    const subs = (task.subTasks||[]).sort((a,b)=>(a.order||0)-(b.order||0));
+    const n = ti+1;
+    if (!subs.length) {
+      html += `<tr>
+        <td class="ctr">${n}</td><td>${esc(task.name||'')}</td>
+        <td></td><td class="ctr"></td>
+        <td><input class="remark-inp" data-tid="${task.id}" data-sid="" placeholder="비고" value=""
+          onchange="saveRemark('${task.id}','',this.value)"></td></tr>`;
+    } else if (subs.length===1) {
+      const s=subs[0];
+      html += `<tr>
+        <td class="ctr">${n}</td><td>${esc(task.name||'')}</td>
+        <td>${esc(s.content||'')}</td>
+        <td class="ctr"><span class="s-badge ${s.status||'pending'}">${sLabel(s.status)}</span></td>
+        <td><input class="remark-inp" data-tid="${task.id}" data-sid="${s.id}" placeholder="비고"
+          value="${esc(s.remark||'')}" onchange="saveRemark('${task.id}','${s.id}',this.value)"></td></tr>`;
+    } else {
+      subs.forEach((s,si)=>{
+        if(si===0){
+          html+=`<tr>
+            <td class="ctr" rowspan="${subs.length}">${n}</td>
+            <td rowspan="${subs.length}">${esc(task.name||'')}</td>
+            <td>${esc(s.content||'')}</td>
+            <td class="ctr"><span class="s-badge ${s.status||'pending'}">${sLabel(s.status)}</span></td>
+            <td><input class="remark-inp" data-tid="${task.id}" data-sid="${s.id}" placeholder="비고"
+              value="${esc(s.remark||'')}" onchange="saveRemark('${task.id}','${s.id}',this.value)"></td></tr>`;
+        } else {
+          html+=`<tr>
+            <td>${esc(s.content||'')}</td>
+            <td class="ctr"><span class="s-badge ${s.status||'pending'}">${sLabel(s.status)}</span></td>
+            <td><input class="remark-inp" data-tid="${task.id}" data-sid="${s.id}" placeholder="비고"
+              value="${esc(s.remark||'')}" onchange="saveRemark('${task.id}','${s.id}',this.value)"></td></tr>`;
+        }
+      });
+    }
+  });
+  tbody.innerHTML = html;
+}
+
+async function saveRemark(tid, sid, val) {
+  // 서버 tasks에서 해당 remark 업데이트
+  const all = await api('/api/tasks');
+  if (!Array.isArray(all)) return;
+  const task = all.find(t=>t.id==tid); if(!task) return;
+  if (sid) {
+    const sub = (task.subTasks||[]).find(s=>s.id==sid);
+    if (sub) sub.remark = val;
+  }
+  await api('/api/tasks',{method:'POST', body:JSON.stringify(all)});
+}
+
+function sLabel(s){ return {pending:'대기중',in_progress:'진행중',completed:'완료'}[s]||s||''; }
+
+/* ═══════════════════════════════════════════════════════════
+   WEEKLY
+═══════════════════════════════════════════════════════════ */
+async function loadWeekly() {
+  const status = await api('/api/weekly/status');
+  const cur = (status.currentRecord)||{};
+  const info = document.getElementById('weekly-info');
+  info.textContent = cur.cycleStartDate
+    ? `📅 현재 주간: ${cur.cycleStartDate} ~ ${cur.cycleEndDate}  (${cur.status==='finalized'?'✅ 확정됨':'작성중'})`
+    : '주간 보고 데이터가 없습니다.';
+
+  const data = await api('/api/weekly');
+  const record = (data.record)||{};
+  const plans = record.plans || Array(5).fill(null).map((_,i)=>({day:i,content:''}));
+  const DAYS = ['월요일','화요일','수요일','목요일','금요일'];
+  document.getElementById('weekly-grid').innerHTML = plans.map((p,i)=>`
+    <div class="card" style="background:var(--bg2)">
+      <label class="form-lbl">${DAYS[i]||'Day '+(i+1)}</label>
+      <textarea id="wp-${i}" rows="2" placeholder="${DAYS[i]||''} 업무">${esc(p.content||'')}</textarea>
+    </div>`).join('');
+  document.getElementById('weekly-note').value = record.note||'';
+}
+
+async function saveWeekly() {
+  const plans = Array.from({length:5},(_,i)=>({ day:i, content:(document.getElementById('wp-'+i)||{value:''}).value }));
+  const note = document.getElementById('weekly-note').value;
+  const res = await api('/api/weekly',{method:'POST', body:JSON.stringify({plans,note})});
+  if(res.success) log('주간 보고 저장 완료','ok');
+}
+async function finalizeWeekly() {
+  const res = await api('/api/weekly/finalize',{method:'POST',body:'{}'});
+  if(res.success){ log('주간 보고 확정','ok'); loadWeekly(); }
+  else log(res.message||'확정 실패','err');
+}
+
+/* ═══════════════════════════════════════════════════════════
+   SETTINGS
+═══════════════════════════════════════════════════════════ */
+async function loadSettingsQ() { G.settings = await api('/api/settings'); }
+
+function openSettings() {
+  const s = G.settings||{};
+  document.getElementById('cfg-from').value = s.senderEmail||'';
+  document.getElementById('cfg-pass').value = s.appPassword||'';
+  document.getElementById('cfg-to').value   = Array.isArray(s.recipients)?s.recipients.join(','):(s.recipients||'');
+  document.getElementById('cfg-subject').value = s.subjectTemplate||'';
+  document.getElementById('cfg-body').value    = s.bodyTemplate||'';
+  document.getElementById('cfg-time').value    = s.autoSendTime||'';
+  document.getElementById('cfg-save').value    = s.savePath||'';
+  document.getElementById('settings-modal').style.display='flex';
+}
+function closeSettings(){ document.getElementById('settings-modal').style.display='none'; }
+
+async function saveSettings() {
+  const p = {
+    senderEmail: v('cfg-from'), appPassword: v('cfg-pass'),
+    recipients: v('cfg-to').split(',').map(s=>s.trim()).filter(Boolean),
+    subjectTemplate: v('cfg-subject'), bodyTemplate: v('cfg-body'),
+    autoSendTime: v('cfg-time'), savePath: v('cfg-save'),
+  };
+  const res = await api('/api/settings',{method:'POST',body:JSON.stringify(p)});
+  if(res.success){ G.settings=p; closeSettings(); renderSendInfo(); log('설정 저장 완료','ok'); }
+}
+
+function renderSendInfo() {
+  const s = G.settings||{};
+  const rec = Array.isArray(s.recipients)?s.recipients.join(', '):(s.recipients||'-');
+  document.getElementById('si-to').textContent = rec||'-';
+  document.getElementById('si-schedule').textContent = s.autoSendTime?`매일 ${s.autoSendTime}`:'자동 발송 없음 (수동)';
+  document.getElementById('si-path').textContent = s.savePath||'-';
+}
+
+/* ═══════════════════════════════════════════════════════════
+   SEND / PDF
+═══════════════════════════════════════════════════════════ */
+function buildRows() {
+  // 현재 업무일지 탭에서 보고서 행 + 비고 수집
+  const dateVal = document.getElementById('report-date').value||TODAY;
+
+  // DOM에서 현재 remark 값 수집
+  const remarkMap = {};
+  document.querySelectorAll('.remark-inp').forEach(inp=>{
+    remarkMap[`${inp.dataset.tid}__${inp.dataset.sid}`] = inp.value;
+  });
+
+  // 오늘 날짜면 G.tasks 사용, 아니면 DOM 파싱 기반으로 구성
+  const srcTasks = (dateVal===TODAY) ? G.tasks : [];
+  return srcTasks.sort((a,b)=>(a.order||0)-(b.order||0)).map((task,ti)=>({
+    num: ti+1,
+    name: task.name||'',
+    subTasks: (task.subTasks||[]).sort((a,b)=>(a.order||0)-(b.order||0)).map(s=>({
+      ...s,
+      remark: remarkMap[`${task.id}__${s.id}`] ?? s.remark ?? ''
+    }))
+  }));
+}
+
+async function sendDaily() {
+  log('일일 보고서 발송 중...','info');
+  const res = await api('/api/report/send',{
+    method:'POST', body:JSON.stringify({ isWeekly:false, rows:buildRows() })
+  });
+  if(res.success) log(`✅ 발송 완료! 저장: ${res.filePath||'-'}  |  이메일: ${res.emailSent?'전송됨':'미전송'}`, 'ok');
+  else log(`❌ 실패: ${res.message||'오류'}`, 'err');
+}
+
+async function downloadPdf() {
+  log('PDF 생성 중...','info');
+  const res = await fetch('/api/report/download',{
+    method:'POST', headers:{'Content-Type':'application/json'},
+    body: JSON.stringify({ isWeekly:false, rows:buildRows() })
+  });
+  if(res.ok){
+    const blob = await res.blob();
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a'); a.href=url; a.download='daily_report.pdf'; a.click();
+    URL.revokeObjectURL(url);
+    log('✅ PDF 다운로드 시작','ok');
+  } else {
+    log('❌ PDF 생성 실패','err');
+  }
+}
+
+async function sendWeekly() {
+  log('주간 보고서 발송 중...','info');
+  const res = await api('/api/report/send',{method:'POST', body:JSON.stringify({isWeekly:true,rows:[]})});
+  if(res.success) log(`✅ 주간 보고서 발송 완료! 저장: ${res.filePath||'-'}`, 'ok');
+  else log(`❌ 실패: ${res.message||'오류'}`, 'err');
+}
+
+/* ═══════════════════════════════════════════════════════════
+   UTILS
+═══════════════════════════════════════════════════════════ */
+function v(id){ return document.getElementById(id)?.value?.trim()||''; }
+function set(id,txt){ const e=document.getElementById(id); if(e) e.textContent=txt; }
+function esc(s){ return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
+
+function log(msg, type='info') {
+  showTab('send');
+  const box = document.getElementById('send-log');
+  const now = new Date().toLocaleTimeString('ko-KR');
+  const cls = {ok:'log-ok', err:'log-err', info:'log-info'}[type]||'';
+  const d = document.createElement('div');
+  d.className = cls; d.textContent = `[${now}] ${msg}`;
+  if(box.textContent==='대기 중...') box.textContent='';
+  box.appendChild(d);
+  box.scrollTop = box.scrollHeight;
+}
+</script>
+</body>
+</html>
